@@ -2331,6 +2331,9 @@
         if (State%CP%want_cl_2D_array) then
             fac=1
             fac(2) = sqrt(ctnorm)
+            do w_ix = 4, 3+num_cmb_freq*2
+                if (mod(w_ix-3,2)==0) fac(w_ix) = sqrt(ctnorm)
+            end do
             if (CTrans%NumSources > 2) then
                 fac(3) = sqrt(ell*(ell+1)*CP%ALens) !Changed Dec18 for consistency
                 do w_ix=3 + State%num_redshiftwindows+1,3 + State%num_redshiftwindows + CP%CustomSources%num_custom_sources
@@ -2588,9 +2591,12 @@
                         if (i<3 .and. j<3) then
                             State%CLData%Cl_scalar_array(:,i,j) = State%CLData%Cl_scalar(:, ind(i,j))
                         else
+                             if (i > 3 .and. j > 3) then
+                                write(*,'("DEBUG: i=",I2," j=",I2," rayleigh_diff=",L1)') i, j, rayleigh_diff
+                             end if
                              if (i <= 3 + num_cmb_freq*2 .and. &
-                            j <= 3 + num_cmb_freq*2 .and. &
-                            i > 3 .and. j > 3 .and. (i <= 5 .and. j <= 5 .or. .not. rayleigh_diff)) then
+                                j <= 3 + num_cmb_freq*2 .and. &
+                                i > 3 .and. j > 3 .and. .not. rayleigh_diff) then
                                 call lSet%InterpolateClArrTemplated(iCl_array(1,i,j), &
                                     State%CLData%Cl_scalar_array(lSet%lmin, i,j),lSet%nl, ind(1+mod(i-4,2), 1+mod(j-4,2)))
                             else

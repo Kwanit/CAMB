@@ -159,6 +159,8 @@
     real(dl), allocatable :: ddcontribs(:,:),corrcontribs(:,:)
     real(dl), allocatable :: lens_contrib(:,:,:)
     integer thread_ix
+    integer :: w1_T, w1_E, w2_T, w2_E
+    integer :: freq_idx_1, freq_idx_2
     real(dl) pmm, pmmp1
     real(dl) d4m4,d11,dm11,d2m2,d22,d20,d23,d2m3,d33,d3m3,d04,d1m2,d12,d13,d1m3,d2m4
     real(dl) sinfac, Cg2sq
@@ -242,28 +244,30 @@
 
         if (nscatter>1) then
             if (allocated(CLData%Cl_lensed_freqs)) deallocate(CLData%Cl_lensed_freqs)
-            allocate(CLData%Cl_lensed_freqs(lmin:CLout%lmax_lensed,1:4,num_cmb_freq,num_cmb_freq))
+            allocate(CLData%Cl_lensed_freqs(lmin:CLout%lmax_lensed,1:4,1:num_cmb_freq,1:num_cmb_freq))
+            CLData%Cl_lensed_freqs = 0
         end if
 
-        do f_i_1=nscatter,1,-1
-        do f_i_2=nscatter,1,-1
+        do f_i_1=nscatter,2,-1
+        do f_i_2=nscatter,2,-1
 
-        if (f_i_1==1 .and. f_i_2>1 .or. f_i_2==1 .and. f_i_1>1) cycle
+        if (f_i_1 < 0 .or. f_i_2 < 0) cycle
 
             do l=lmin,CP%Max_l
                 ! (2*l+1)l(l+1)/4pi C_phi_phi: Cl_scalar(l,1,C_Phi) is l^4 C_phi_phi
                 Cphil3(l) = CPP(l)*(l+0.5_dl)/real((l+1)*l, dl)
                 fac = (2*l+1)/const_fourpi * const_twopi/(l*(l+1))
-                if (f_i_2>1 .or. f_i_2>1) then
-                    CTT(l) =   CLData%Cl_Scalar_Array(l,4+ (f_i_1-2)*2,4+ (f_i_2-2)*2)*fac
-                    CEE(l) =   CLData%Cl_Scalar_Array(l,5+ (f_i_1-2)*2,5+ (f_i_2-2)*2)*fac
-                    CTE(l) =   CLData%Cl_Scalar_Array(l,4+ (f_i_1-2)*2,5+ (f_i_2-2)*2)*fac
-                else
-                    CTT(l) =  CLData%Cl_scalar(l,C_Temp)*fac
-                    CEE(l) =  CLData%Cl_scalar(l,C_E)*fac
-                    CTE(l) =  CLData%Cl_scalar(l,C_Cross)*fac
-                end if
+    
+                w1_T = 4 + (f_i_1-2)*2
+                w1_E = 5 + (f_i_1-2)*2
+                w2_T = 4 + (f_i_2-2)*2
+                w2_E = 5 + (f_i_2-2)*2
+
+                CTT(l) = CLData%Cl_Scalar_Array(l, w1_T, w2_T) * fac
+                CEE(l) = CLData%Cl_Scalar_Array(l, w1_E, w2_E) * fac
+                CTE(l) = CLData%Cl_Scalar_Array(l, w1_T, w2_E) * fac
             end do
+
             if (Cphil3(10) > lensing_sanity_check_amplitude) then
                 call AmplitudeError()
                 return
@@ -538,33 +542,21 @@
             end do
             !$OMP END PARALLEL DO
             end if
-            if (f_i_1>1 .and. f_i_2>1) then
-                do l=lmin, CLout%lmax_lensed
-                !sign from d(cos theta) = -sin theta dtheta
-                    fac = l*(l+1)/OutputDenominator*dtheta *const_twopi
-                    CLData%Cl_lensed_freqs(l,CT_Temp,f_i_1-1,f_i_2-1)= sum(lens_contrib(CT_Temp,l,:))*fac + &
-                        +  CLData%Cl_Scalar_Array(l,4+ (f_i_1-2)*2,4+ (f_i_2-2)*2)
-                    CLData%Cl_lensed_freqs(l,CT_E,f_i_1-1,f_i_2-1)=sum(lens_contrib(CT_E,l,:))*fac + &
-                        +  CLData%Cl_Scalar_Array(l,5+ (f_i_1-2)*2,5+ (f_i_2-2)*2)
-                    CLData%Cl_lensed_freqs(l,CT_B,f_i_1-1,f_i_2-1)= sum(lens_contrib(CT_B,l,:))*fac
-                    CLData%Cl_lensed_freqs(l,CT_Cross,f_i_1-1,f_i_2-1)= sum(lens_contrib(CT_Cross,l,:))*fac + &
-                        +  CLData%Cl_Scalar_Array(l,4+ (f_i_1-2)*2,5+ (f_i_2-2)*2)
-                end do
-            else
-                do l=lmin, CLout%lmax_lensed
-                    !sign from d(cos theta) = -sin theta dtheta
-                    fac = l*(l+1)/OutputDenominator*dtheta*const_twopi
-                    CLout%Cl_lensed(l,CT_Temp) = sum(lens_contrib(CT_Temp,l,:))*fac &
-                        + CLData%Cl_scalar(l,C_Temp)
-                    CLout%Cl_lensed(l,CT_E) = sum(lens_contrib(CT_E,l,:))*fac &
-                        + CLData%Cl_scalar(l,C_E)
-                    CLout%Cl_lensed(l,CT_B) = sum(lens_contrib(CT_B,l,:))*fac
-                    CLout%Cl_lensed(l,CT_Cross) = sum(lens_contrib(CT_Cross,l,:))*fac &
-                        + CLData%Cl_scalar(l,C_Cross)
+            freq_idx_1 = f_i_1 - 1
+            freq_idx_2 = f_i_2 - 1
 
-                end do
-            end if
-        !end if !loop over different initial power spectra
+            do l=lmin, CLout%lmax_lensed
+            !sign from d(cos theta) = -sin theta dtheta
+                fac = l*(l+1)/OutputDenominator*dtheta *const_twopi
+                CLData%Cl_lensed_freqs(l,CT_Temp,freq_idx_1,freq_idx_2)= sum(lens_contrib(CT_Temp,l,:))*fac + &
+                    +  CLData%Cl_Scalar_Array(l,w1_T,w2_T)
+                CLData%Cl_lensed_freqs(l,CT_E,freq_idx_1,freq_idx_2)=sum(lens_contrib(CT_E,l,:))*fac + &
+                    +  CLData%Cl_Scalar_Array(l,w1_E,w2_E)
+                CLData%Cl_lensed_freqs(l,CT_B,freq_idx_1,freq_idx_2)= sum(lens_contrib(CT_B,l,:))*fac
+                CLData%Cl_lensed_freqs(l,CT_Cross,freq_idx_1,freq_idx_2)= sum(lens_contrib(CT_Cross,l,:))*fac + &
+                    +  CLData%Cl_Scalar_Array(l,w1_T,w2_E)
+
+            end do
         end do !frequencies
         end do !frequencies
 

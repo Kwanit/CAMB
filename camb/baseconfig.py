@@ -25,6 +25,7 @@ numpy_2d = ndpointer(c_double, flags='C_CONTIGUOUS', ndim=2)
 numpy_1d = ndpointer(c_double, flags='C_CONTIGUOUS')
 numpy_1d_or_null = ndpointer_or_null(c_double, flags='C_CONTIGUOUS')
 numpy_1d_int = ndpointer(c_int, flags='C_CONTIGUOUS')
+# OLD: numpy_2d_fortran = ndpointer(c_double, flags='F_CONTIGUOUS', ndim=2)  # Fortran-contiguous 2D (not used - using 1D flattened instead)
 
 BASEDIR = osp.abspath(osp.dirname(__file__))
 if platform.system() == "Windows":

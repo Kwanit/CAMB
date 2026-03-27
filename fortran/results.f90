@@ -45,7 +45,7 @@
     integer, parameter :: nthermo_derived = 13
     integer, parameter :: num_cmb_freq =  3
     logical :: rayleigh_diff = .true.
-    logical :: rayleigh_pows(3) = [.true.,.true.,.true.]
+    logical :: rayleigh_pows(3) = [.true., .true., .true.]
     logical :: rayleigh_back_approx = .false.
     integer, parameter :: nscatter = num_cmb_freq+1
     real(dl) :: phot_freqs(num_cmb_freq)  !set in equations _Init
@@ -1804,7 +1804,7 @@
     CP => State%CP
 
     if (num_cmb_freq<30) then
-        phot_freqs(1:3) = [0, 600, 800] 
+        phot_freqs(1:3) = [0, 545, 857] 
         do i=1, size(phot_freqs)
             q = phot_freqs(i)/56.8
             !this should not be used, just for code consistency
@@ -1832,7 +1832,7 @@
         end do
         phot_int_kernel=phot_int_kernel/sum(phot_int_kernel) !  (Pi**4/15)
     end if
-    print *, 'Doing frequencies: ', phot_freqs
+    write(*,'("Doing frequencies: ",10F20.10)') phot_freqs(1:num_cmb_freq)
     freq_factors(:,1) = (phot_freqs/ nu_eff)**4
     freq_factors(:,2) = (phot_freqs/ nu_eff)**6 * 638._dl/243
     freq_factors(:,3) = (phot_freqs/ nu_eff)**8 * 1299667._dl/236196 !!Fix 1626820991._dl/136048896._dl

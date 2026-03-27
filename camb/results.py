@@ -1192,6 +1192,49 @@ class CAMBdata(F2003Class):
         self._scale_cls(res, CMB_unit, raw_cl)
         return res
 
+    def get_lensed_cross_cls(self, freq_index_1=1, freq_index_2=1, lmax=None, CMB_unit=None, raw_cl=False):
+        r"""
+        Unified interface to get lensed cross-frequency CMB power spectra from the Rayleigh frequency basis.
+        Requires num_cmb_freq > 0.
+        
+        **Frequency index mapping:**
+        - 1 = 0 GHz Rayleigh channel (primary in this workflow)
+        - 2, 3, ... = Higher Rayleigh frequency bins
+        
+        **Special cases handled automatically:**
+        - (1, 1): 0GHz × 0GHz
+        - (1, 2) or (2, 1): 0GHz × Freq1
+        - (2, 3): Freq1 × Freq2
+        - etc.
+
+        :param freq_index_1: First frequency index (1=0GHz, 2+=higher frequencies)
+        :param freq_index_2: Second frequency index (1=0GHz, 2+=higher frequencies)
+        :param lmax: lmax to output to
+        :param CMB_unit: scale results from dimensionless. Use 'muK' for :math:`\mu K^2` units for CMB :math:`C_\ell`
+        :param raw_cl: return :math:`C_\ell` rather than :math:`\ell(\ell+1)C_\ell/2\pi`
+        :return: numpy array Cl[0:lmax+1,0:4], where 0..3 indexes TT, EE, BB, TE for the requested cross-spectrum
+        """
+        
+        lmax = self._lmax_setting(lmax)
+        res = None
+        opt = c_int(lmax)
+
+        if freq_index_1 < 1 or freq_index_2 < 1:
+            raise ValueError(f"Frequency indices must be >=1, got freq_index_1={freq_index_1}, freq_index_2={freq_index_2}")
+        fi1 = c_int(freq_index_1)
+        fi2 = c_int(freq_index_2)
+ 
+        res = np.empty((lmax + 1, 4))
+        # Transpose to (4, lmax+1) column-major layout that Fortran expects
+        res_fort = np.asfortranarray(res.T)  # Now (4, lmax+1) in Fortran order
+        # Pass as raw pointer (bypassing ctypes C_CONTIGUOUS check)
+        CAMB_SetLensedScalCls_FreqPair(byref(self), byref(opt), byref(fi1), byref(fi2), res_fort.ctypes.data_as(POINTER(c_double)))
+        # Transpose back to (lmax+1, 4) for Python output
+        res = np.ascontiguousarray(res_fort.T)
+        
+        self._scale_cls(res, CMB_unit, raw_cl)
+        return res
+
     def get_lens_potential_cls(self, lmax=None, CMB_unit=None, raw_cl=False):
         r"""
         Get lensing deflection angle potential power spectrum, and cross-correlation with T and E. Must have already
@@ -1731,9 +1774,13 @@ CAMB_SetLensedScalCls = camblib.__handles_MOD_camb_setlensedscalcls
 CAMB_SetLensedScalCls_Auto_f1 = camblib.__handles_MOD_camb_setlensedscalcls_auto_f1
 CAMB_SetLensedScalCls_Auto_f2 = camblib.__handles_MOD_camb_setlensedscalcls_auto_f2
 CAMB_SetLensedScalCls_Cross_f1_f2 = camblib.__handles_MOD_camb_setlensedscalcls_cross_f1_f2
+CAMB_SetLensedScalCls_FreqPair = camblib.__handles_MOD_camb_setlensedscalcls_freqpair
 CAMB_SetTensorCls = camblib.__handles_MOD_camb_settensorcls
 
 _set_cl_args = [POINTER(CAMBdata), int_arg, numpy_1d]
+# OLD: _set_cl_args_with_freq = [POINTER(CAMBdata), int_arg, int_arg, int_arg, numpy_1d]
+# NEW: Use raw POINTER(c_double) for FreqPair to allow bypassing C_CONTIGUOUS check
+_set_cl_args_with_freq = [POINTER(CAMBdata), int_arg, int_arg, int_arg, POINTER(c_double)]
 
 CAMB_SetTotCls.argtypes = _set_cl_args
 CAMB_SetUnlensedCls.argtypes = _set_cl_args
@@ -1744,12 +1791,14 @@ CAMB_SetLensedScalCls.argtypes = _set_cl_args
 CAMB_SetLensedScalCls_Auto_f1.argtypes = _set_cl_args
 CAMB_SetLensedScalCls_Auto_f2.argtypes = _set_cl_args
 CAMB_SetLensedScalCls_Cross_f1_f2.argtypes = _set_cl_args
+CAMB_SetLensedScalCls_FreqPair.argtypes = _set_cl_args_with_freq
 
 CAMB_SetUnlensedScalarArray = camblib.__handles_MOD_camb_setunlensedscalararray
 CAMB_SetUnlensedScalarArray.argtypes = [POINTER(CAMBdata), int_arg, ndpointer(c_double, flags='F_CONTIGUOUS', ndim=3),
                                         int_arg]
 
 del _set_cl_args
+del _set_cl_args_with_freq
 
 CAMB_TimeEvolution = camblib.__handles_MOD_camb_timeevolution
 CAMB_TimeEvolution.restype = c_bool

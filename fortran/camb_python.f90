@@ -513,7 +513,7 @@
     if (State%CP%WantScalars .and. State%CP%DoLensing) then
         lmx = min(lmax,State%CLData%lmax_lensed)
         lensed_Cls(1:4,State%CP%Min_l:lmx) = &
-            transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, 2, 2))
+            transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, 1, 1))
     end if
 
     end subroutine CAMB_SetlensedScalCls_Auto_f1
@@ -528,7 +528,7 @@
     if (State%CP%WantScalars .and. State%CP%DoLensing) then
         lmx = min(lmax,State%CLData%lmax_lensed)
         lensed_Cls(1:4,State%CP%Min_l:lmx) = &
-            transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, 3, 3))
+            transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, 2, 2))
     end if
 
     end subroutine CAMB_SetlensedScalCls_Auto_f2
@@ -543,10 +543,31 @@
     if (State%CP%WantScalars .and. State%CP%DoLensing) then
         lmx = min(lmax,State%CLData%lmax_lensed)
         lensed_Cls(1:4,State%CP%Min_l:lmx) = &
-            transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, 2, 3))
+            transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, 1, 2))
     end if
 
     end subroutine CAMB_SetlensedScalCls_Cross_f1_f2
+
+    subroutine CAMB_SetlensedScalCls_FreqPair(State,lmax, freq_idx_1, freq_idx_2, lensed_Cls)
+    type(CAMBdata) State
+    integer, intent(IN) :: lmax, freq_idx_1, freq_idx_2
+    real(dl), intent(OUT) :: lensed_Cls(4, 0:lmax)
+    integer lmx, fi1, fi2
+
+    lensed_Cls = 0
+    if (State%CP%WantScalars .and. State%CP%DoLensing) then
+        fi1 = freq_idx_1
+        fi2 = freq_idx_2
+
+        if (fi1 >= 1 .and. fi2 >= 1 .and. fi1 <= num_cmb_freq .and. fi2 <= num_cmb_freq) then
+            lmx = min(lmax,State%CLData%lmax_lensed)
+            
+            lensed_Cls(1:4,State%CP%Min_l:lmx) = &
+                transpose(State%CLData%Cl_lensed_freqs(State%CP%Min_l:lmx, CT_Temp:CT_Cross, fi1, fi2))
+        end if
+    end if
+
+    end subroutine CAMB_SetlensedScalCls_FreqPair
 
     subroutine CAMB_SetTensorCls(State,lmax, tensor_Cls)
     Type(CAMBdata) :: State
